@@ -1,5 +1,5 @@
 name: Shopify Revision ID Guard
-description: Catch Shopify January 18, 2027 opaque SubscriptionContract.revisionId breakage in subscription handlers.
+description: Scan Shopify subscription handlers for revision ID ordering assumptions and webhook risks.
 author: SameDayDesk
 branding:
   icon: shield

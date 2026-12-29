@@ -1,17 +1,16 @@
 #!/usr/bin/env node
 /**
  * shopify-revision-id-guard
- * Zero-dependency Node 22 scanner for Shopify Jan 18, 2027 opaque revision ID breakage.
+ * Scan Shopify subscription handlers for revision ID ordering assumptions and webhook risks.
  */
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
 export const TOOL_NAME = "shopify-revision-id-guard";
-export const TOOL_VERSION = "1.0.0";
-export const OFFER_URL = "https://samedaydesk.com/first-use-report#request";
-export const OFFER_TEXT =
-  "Optional offline 48h comparison against the sc-01 398-handler fixture, $300-$600: " + OFFER_URL;
+export const TOOL_VERSION = "1.0.2";
+export const OFFER_URL = "https://github.com/epistemedeus/shopify-revision-id-guard#compare-handlers";
+export const OFFER_TEXT = "Compare handlers offline: " + OFFER_URL;
 
 const SCAN_EXTS = new Set([".js", ".jsx", ".ts", ".tsx", ".mjs", ".cjs", ".py", ".rb", ".go", ".sql"]);
 const SKIP_DIRS = new Set(["node_modules", ".git", "dist", "build", "__pycache__"]);
@@ -22,48 +21,48 @@ export const RULES = [
     severity: "error",
     shortDescription: "Numeric cast or arithmetic on revisionId or revision_id",
     fullDescription:
-      "Shopify SubscriptionContract.revisionId and webhook revision_id are opaque strings after January 18, 2027. Casting them to Number, parseInt, BigInt, or int, or doing arithmetic on them, drops or reorders versions.",
-    help: "Keep revision IDs as strings and compare them only for equality. " + OFFER_TEXT,
+      "Numeric conversions can lose precision. Arithmetic on an opaque ID cannot identify another revision.",
+    help: "Preserve the original ID and compare it only for equality.",
   },
   {
     id: "REV-002",
     severity: "error",
     shortDescription: "Ordering comparison on revisionId or revision_id",
     fullDescription:
-      "A newer Shopify contract revision can carry a lower opaque revision ID. Greater-than, less-than, localeCompare, and cmp checks no longer identify the newer version.",
-    help: "Compare revision IDs only with equality. Decide recency from updatedAt on an authoritative subscriptionContract snapshot. " + OFFER_TEXT,
+      "A newer contract revision can have a smaller ID. Numeric and lexical order are unreliable.",
+    help: "Read the current contract and reconcile status and updatedAt. Recheck tied timestamps before acting.",
   },
   {
     id: "REV-003",
     severity: "error",
     shortDescription: "Monotonic checkpoint or SQL ordering on revisionId or revision_id",
     fullDescription:
-      "ORDER BY revision_id, MAX(revision_id), and Math.max over revision IDs assume IDs increase. That assumption ends on January 18, 2027.",
-    help: "Checkpoint on updatedAt or an application cursor, not on the highest revision ID. " + OFFER_TEXT,
+      "Sorting or taking the maximum revision ID can skip newer changes.",
+    help: "Use a change cursor or reconcile current snapshots instead of keeping the largest ID.",
   },
   {
     id: "REV-004",
     severity: "warn",
-    shortDescription: "Webhook commit order taken only from X-Shopify-Triggered-At",
+    shortDescription: "Webhook trigger time without a visible update timestamp",
     fullDescription:
-      "X-Shopify-Triggered-At is the webhook trigger time, not the contract commit time. Near-simultaneous updates can arrive inverted. Reconcile against updatedAt.",
-    help: "Treat the webhook as a change signal, drop duplicate X-Shopify-Webhook-Id deliveries, then fetch subscriptionContract and compare updatedAt. " + OFFER_TEXT,
+      "A webhook trigger timestamp alone cannot establish contract update order.",
+    help: "Deduplicate deliveries by webhook ID and check current contract status and updatedAt.",
   },
   {
     id: "REV-005",
     severity: "warn",
-    shortDescription: "Pause or cancel path dispatches billing without an updatedAt snapshot check",
+    shortDescription: "Review snapshot and idempotency checks around pause or cancel dispatch",
     fullDescription:
-      "Pause and cancel keep the same revision ID. A delayed billing or shipment dispatch can still run unless the handler checks the authoritative updatedAt snapshot and an idempotency key.",
-    help: "Before billing retry or shipment dispatch, read the current contract snapshot, require updatedAt reconciliation, and key the side effect with an idempotency token. " + OFFER_TEXT,
+      "A pause or cancellation can leave the revision ID unchanged. Check how the handler guards side effects.",
+    help: "Read current status before billing or dispatch and use an idempotency key for each operation.",
   },
   {
     id: "REV-006",
     severity: "warn",
     shortDescription: "Integer SQL column for revision_id",
     fullDescription:
-      "INT, INTEGER, BIGINT, and SERIAL columns reject or truncate opaque non-numeric revision IDs.",
-    help: "Store revision_id and subscription_contract_revision_id as TEXT or VARCHAR. " + OFFER_TEXT,
+      "An integer column can limit the range or format of IDs it accepts.",
+    help: "Check that storage preserves the full ID. Consider TEXT or VARCHAR.",
   },
 ];
 
@@ -111,7 +110,7 @@ function usage() {
     "Usage: shopify-revision-id-guard [path] [--format text|json] [--sarif-file FILE]",
     "       [--fail-on-warn true|false] [--strict] [--help]",
     "",
-    "Scan source for Shopify January 18, 2027 opaque revision ID breakage.",
+    "Scan Shopify subscription handlers for revision ID ordering assumptions and webhook risks.",
   ].join("\n");
 }
 
@@ -390,8 +389,8 @@ export function formatText(findings, failOnWarn) {
     lines.push(
       `shopify-revision-id-guard: ${summary.findingsCount} findings (${summary.errorCount} error, ${summary.warnCount} warn)`,
     );
+    lines.push(OFFER_TEXT);
   }
-  lines.push(OFFER_TEXT);
   return lines.join("\n") + "\n";
 }
 

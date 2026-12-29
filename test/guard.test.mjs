@@ -113,7 +113,48 @@ test("SARIF 2.1.0 report is valid and dash free", () => {
     assert.ok(row.locations[0].physicalLocation.region.startLine >= 1);
   }
   assertNoDashChars(JSON.stringify(sarif), "sarif");
-  assert.match(JSON.stringify(sarif), /first-use-report#request/);
+});
+
+test("comparison links lead to the README once per report and stay off clean consoles", () => {
+  const url = "https://github.com/epistemedeus/shopify-revision-id-guard#compare-handlers";
+  const readme = fs.readFileSync(path.join(ROOT, "README.md"), "utf8");
+  const section = readme.split("\n## Compare handlers\n")[1].split("\n## ")[0];
+  assert.match(section, /\]\(mailto:contact@samedaydesk\.com\?subject=Shopify%20subscription%20handler%20comparison\)/);
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "guard-route-"));
+  try {
+    const file = path.join(tmp, "scan.sarif");
+    const { result, report } = scanJson(FIXTURES, ["--sarif-file", file]);
+    const sarif = fs.readFileSync(file, "utf8");
+    assert.ok(report.offer.includes(url));
+    assert.equal(JSON.parse(sarif).runs[0].tool.driver.informationUri, url);
+    for (const output of [run([FIXTURES]).stdout, result.stdout, sarif]) {
+      assert.equal(output.split(url).length - 1, 1);
+    }
+    assert.equal(run([NEGATIVE]).stdout, "shopify-revision-id-guard: no findings\n");
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("fixture decisions and positions stay stable", () => {
+  const { result, report } = scanJson(FIXTURES);
+  assert.equal(result.status, 1);
+  assert.deepEqual([report.passed, report.errorCount, report.warnCount], [false, 8, 4]);
+  assert.deepEqual(report.findings.map(({ file, line, column, severity, ruleId }) =>
+    `${file}:${line}:${column} ${severity} ${ruleId}`), [
+    "rev001.js:2:10 error REV-001",
+    "rev002.ts:2:10 error REV-002",
+    "rev003.sql:1:21 error REV-003",
+    "rev003.sql:4:1 error REV-003",
+    "rev004.mjs:2:9 warn REV-004",
+    "rev005.py:2:32 warn REV-005",
+    "rev006.sql:3:3 warn REV-006",
+    "rev006.sql:4:3 warn REV-006",
+    "sc01-naive-handler.py:2:12 error REV-001",
+    "sc01-naive-handler.py:5:47 error REV-001",
+    "sc01-naive-handler.py:7:12 error REV-001",
+    "sc01-naive-handler.py:7:20 error REV-002",
+  ]);
 });
 
 test("CLI text, JSON, and usage errors stay dash free", () => {

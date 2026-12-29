@@ -1,7 +1,7 @@
 {
   "name": "shopify-revision-id-guard",
-  "version": "1.0.0",
-  "description": "Scan Shopify subscription handlers for January 18, 2027 opaque revisionId breakage.",
+  "version": "1.0.2",
+  "description": "Scan Shopify subscription handlers for revision ID ordering assumptions and webhook risks.",
   "type": "module",
   "bin": {
     "shopify-revision-id-guard": "./bin/shopify-revision-id-guard.mjs"
@@ -13,5 +13,5 @@
     "test": "node --test test/guard.test.mjs",
     "scan": "node ./bin/shopify-revision-id-guard.mjs"
   },
-  "license": "UNLICENSED"
+  "license": "MIT"
 }
