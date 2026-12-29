@@ -11,5 +11,4 @@ jobs:
         with:
           node-version: "22"
       - name: Run guard tests
-        working-directory: tools/shopify-revision-id-guard
         run: node --test test/guard.test.mjs
