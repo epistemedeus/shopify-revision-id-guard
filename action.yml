@@ -1,0 +1,50 @@
+name: Shopify Revision ID Guard
+description: Catch Shopify January 18, 2027 opaque SubscriptionContract.revisionId breakage in subscription handlers.
+author: SameDayDesk
+branding:
+  icon: shield
+  color: green
+inputs:
+  path:
+    description: File or directory to scan.
+    required: false
+    default: "."
+  strict:
+    description: Treat warnings as failures.
+    required: false
+    default: "false"
+  sarif-file:
+    description: Path for the SARIF 2.1.0 report.
+    required: false
+    default: "shopify-revision-id-guard.sarif"
+  fail-on-warn:
+    description: Exit 1 when warnings are present.
+    required: false
+    default: "false"
+outputs:
+  passed:
+    description: true when the scan passed.
+    value: ${{ steps.scan.outputs.passed }}
+  findings-count:
+    description: Number of findings.
+    value: ${{ steps.scan.outputs.findings-count }}
+  sarif-file:
+    description: SARIF report path.
+    value: ${{ steps.scan.outputs.sarif-file }}
+runs:
+  using: composite
+  steps:
+    - id: scan
+      shell: bash
+      env:
+        GUARD_PATH: ${{ inputs.path }}
+        GUARD_STRICT: ${{ inputs.strict }}
+        GUARD_SARIF: ${{ inputs.sarif-file }}
+        GUARD_FAIL_ON_WARN: ${{ inputs.fail-on-warn }}
+      run: |
+        set -euo pipefail
+        args=( "$GUARD_PATH" --format text --sarif-file "$GUARD_SARIF" --fail-on-warn "$GUARD_FAIL_ON_WARN" )
+        if [ "$GUARD_STRICT" = "true" ]; then
+          args+=( --strict )
+        fi
+        node "${GITHUB_ACTION_PATH}/bin/shopify-revision-id-guard.mjs" "${args[@]}"
